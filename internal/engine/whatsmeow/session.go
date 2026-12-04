@@ -287,6 +287,11 @@ type Session struct {
 	retrieve   func(ctx context.Context, address string, headers map[string]string) (source, error)
 	uploadFile func(context.Context, *wm.Client, wm.MediaType, io.Reader) (wm.UploadResponse, error)
 
+	// previewHTTP fetches the page behind a link a text carries, and its picture. Nil
+	// is linkPreviewClient, which dials only the public internet; a field so a test can
+	// point it at a local server, which that client refuses by design.
+	previewHTTP *http.Client
+
 	// deliver hands a built message to WhatsApp. A field for the same reason again, and
 	// for one more: what a command decides to put on the wire -- the body, the key that
 	// names another message, the stanza id a retry has to arrive under -- is only

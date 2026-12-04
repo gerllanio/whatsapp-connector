@@ -93,6 +93,9 @@ func (s *Session) send(ctx context.Context, command *protocol.Command) (json.Raw
 		return nil, err
 	}
 
+	if plan == nil {
+		message = s.withLinkPreview(ctx, message)
+	}
 	if plan != nil {
 		// The half of the body that needs the network, and the only reason the two are
 		// split: fetching a file and uploading it is work worth spending on a session
