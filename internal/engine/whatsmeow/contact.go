@@ -408,15 +408,17 @@ func personOf(address protocol.Address, subject string) (waTypes.JID, error) {
 // than failing the command: the addresses are what the caller asked for, and they are
 // already in hand.
 func (s *Session) nameFromStore(ctx context.Context, named *protocol.Party) {
-	client := s.current()
-	if client == nil || client.Store == nil || client.Store.Contacts == nil {
+	// The same guard as savedNameFromStore: an unpaired device's contact store is a
+	// fence around nothing until the pairing saves it.
+	contacts, readable := s.contactStore()
+	if !readable {
 		return
 	}
 	for _, address := range []protocol.Address{
 		{Kind: protocol.AddressPhone, ID: named.Phone},
 		{Kind: protocol.AddressLID, ID: named.LID},
 	} {
-		if named.PushName != "" && named.VerifiedName != "" {
+		if named.PushName != "" && named.VerifiedName != "" && named.SavedName != "" {
 			return
 		}
 		if address.ID == "" {
@@ -426,7 +428,7 @@ func (s *Session) nameFromStore(ctx context.Context, named *protocol.Party) {
 		if err != nil {
 			continue
 		}
-		contact, err := client.Store.Contacts.GetContact(ctx, jid)
+		contact, err := contacts.GetContact(ctx, jid)
 		if err != nil {
 			s.log.Debug().Err(err).Str("kind", string(address.Kind)).
 				Msg("could not read the stored names for a party")
@@ -441,6 +443,9 @@ func (s *Session) nameFromStore(ctx context.Context, named *protocol.Party) {
 		}
 		if named.VerifiedName == "" {
 			named.VerifiedName = contact.BusinessName
+		}
+		if named.SavedName == "" {
+			named.SavedName = savedNameOf(contact.FirstName, contact.FullName)
 		}
 	}
 }

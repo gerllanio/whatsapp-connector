@@ -64,9 +64,12 @@ type Session struct {
 	inbox chan pending
 	// ends holds a slot for every end waiting for room off the dispatch (offDispatch and
 	// owePlace).
-	ends   chan struct{}
-	events chan engine.Emission
-	done   chan struct{}
+	ends chan struct{}
+	// contacts is the queue of address-book changes waiting for the stream (#433).
+	contacts contactQueue
+	filed    filedRows
+	events   chan engine.Emission
+	done     chan struct{}
 
 	// ctx is the session's own lifetime, cancelled by Close. Every socket the client
 	// dials is dialled under it, so a Close during a handshake tears the dial down
@@ -713,6 +716,15 @@ type Session struct {
 	// than talking to it.
 	stale bool
 
+	// storeReadable is whether the client this session is on has stores behind its device,
+	// which is when its contact store can be read. A device that has not paired has none:
+	// the fence wraps that nothing in a store that is not nil, and whatsmeow installs the
+	// real ones only when the pairing saves the device -- after it has set the device's
+	// ID, so neither field answers this (#444). Set when a client is adopted, from a device
+	// already saved, and when the pairing reports success, which whatsmeow dispatches on
+	// the pairing's own goroutine after that save.
+	storeReadable bool
+
 	// revoked is the account being gone, which is not the same as stale: stale is a
 	// client nothing works on, and the next connect repairs it by forgetting the device
 	// and rebuilding. Fusing the two would have a connect arriving during a logout run
@@ -787,6 +799,10 @@ type Session struct {
 	// queueing is told how long an emission waited for room in the inbox. Nil is
 	// nobody watching, which is every test that is not about this.
 	queueing Queueing
+	// waVersion is the WhatsApp Web version this session dials with, shared by every
+	// session of the engine. Nil dials with whatsmeow's compiled-in one, which is every
+	// test that is not about this.
+	waVersion *versionSource
 }
 
 // pairingRun is one pairing conversation.
@@ -1052,6 +1068,9 @@ func (s *Session) adopt(ctx context.Context, client *wm.Client) bool {
 	// recovery stays with the library. Ownership does not: the layer above closes this
 	// session the moment the lease is gone, which is what keeps two instances off one
 	// account.
+	// Read before anything here starts the client: no pairing is running on it yet, so
+	// the device is not being written while it is looked at.
+	readable := client.Store != nil && client.Store.Initialized
 	client.EnableAutoReconnect = true
 	client.PrePairCallback = func(jid waTypes.JID, platform, businessName string) bool {
 		return s.bind(client, jid, platform, businessName)
@@ -1143,6 +1162,7 @@ func (s *Session) adopt(ctx context.Context, client *wm.Client) bool {
 	}
 	s.client = client
 	s.caller = caller
+	s.storeReadable = readable
 	// A mark about the client being replaced describes a drop from a socket this session no
 	// longer holds, and the argument for keeping one otherwise does not survive here: it
 	// rests on whatsmeow announcing its own reconnect, and a client adopted after a logout
@@ -4320,18 +4340,34 @@ func (s *Session) handOn(emission *engine.Emission) bool {
 // A chat whose marker has not been resolved yet needs no second one -- the one already
 // in the queue reads whatever is newest when it gets there -- so a burst of typing costs
 // one slot rather than one per event.
-func (s *Session) post(key string, eventType protocol.EventType, payload any, life time.Duration) {
+// arrival is when a presence reached this session, and on which connection. Read before
+// anything that can wait on the store, which naming the people in it can (#443): read
+// after, a lookup that took the whole store budget would date the state late, give it
+// that much longer to live, and attribute it to whatever socket was up by then.
+type arrival struct {
+	at          int64
+	since       time.Duration
+	transitions int64
+	up          bool
+}
+
+func (s *Session) presenceArrived() arrival {
+	transitions, up := s.connection()
+	return arrival{at: s.learned(), since: s.since(), transitions: transitions, up: up}
+}
+
+func (s *Session) post(arrived arrival, key string, eventType protocol.EventType, payload any, life time.Duration) {
 	body, err := json.Marshal(payload)
 	if err != nil {
 		s.log.Error().Err(err).Str("type", string(eventType)).Msg("failed to render an event payload")
 		return
 	}
-	// The connection as it is now, and not as it will be when this reaches the publisher:
-	// what the rest of this has to know is which socket reported the state, and a drop
-	// while the marker waits its turn is exactly the case where that socket is gone. Read
-	// at hand-over instead, the drop would be counted as having happened before the state
-	// rather than after it, and both the publish and the retry would go out behind the
-	// close.
+	// The connection as it was when the state arrived, and not as it will be when this
+	// reaches the publisher: what the rest of this has to know is which socket reported the
+	// state, and a drop while the marker waits its turn is exactly the case where that
+	// socket is gone. Read at hand-over instead, the drop would be counted as having
+	// happened before the state rather than after it, and both the publish and the retry
+	// would go out behind the close.
 	//
 	// A node from a socket that is already down is refused outright. whatsmeow runs the
 	// node handlers and the connection ones on separate goroutines, so a presence from
@@ -4339,20 +4375,37 @@ func (s *Session) post(key string, eventType protocol.EventType, payload any, li
 	// ordering the posting end could arrange would help, because what it describes has
 	// been over since before it got here. A message in that position is still a message;
 	// a presence is a claim about right now.
-	generation, up := s.connection()
+	generation, up := arrived.transitions, arrived.up
 	if !up {
 		s.log.Debug().Str("type", string(eventType)).
 			Msg("dropping presence reported by a connection that is already down")
 		return
 	}
-	emission := engine.Emission{Type: eventType, Payload: body, At: s.learned()}
+	emission := engine.Emission{Type: eventType, Payload: body, At: arrived.at}
 	if life > 0 {
-		perishes := s.since() + life
+		perishes := arrived.since + life
 		emission.Expires = func() time.Duration { return perishes - s.since() }
+		// A moment whose life ran out while it was being named is over before it is
+		// posted. On the board it would take the place of a stop still waiting for this
+		// chat, and then be dropped as stale, leaving the client with neither.
+		if emission.Expires() <= 0 {
+			s.log.Debug().Str("type", string(eventType)).
+				Msg("dropping presence whose life ran out while it was named")
+			return
+		}
 	}
 
 	s.boardMu.Lock()
 	defer s.boardMu.Unlock()
+	// A socket that went away while the state was being named is not the one the board
+	// speaks for any more, and the one that replaced it may have posted for the same key in
+	// the meantime: taking that place would drop both, since the newer marker no longer
+	// matches and the older one is from a socket that is gone.
+	if s.transitions.Load() != generation {
+		s.log.Debug().Str("type", string(eventType)).
+			Msg("dropping presence reported by a connection that went away while it was named")
+		return
+	}
 	s.boardSeq++
 	entry := posted{emission: emission, seq: s.boardSeq, transitions: generation}
 	if life == 0 {
@@ -4847,6 +4900,9 @@ func (s *Session) publishPairing(run *pairingRun, item wm.QRChannelItem, publish
 // the replacement's own connect came before the mark -- so a pairing that goes on to
 // succeed is handed over on the strength of an answer about the attempt it replaced.
 func (s *Session) outdatedPairing(run *pairingRun) {
+	// First, and whether or not this attempt is still the current one: the refusal is
+	// about the version, which every attempt of every session dials with.
+	s.waVersion.outdated()
 	s.pairingMu.Lock()
 	defer s.pairingMu.Unlock()
 
@@ -5236,6 +5292,10 @@ func (s *Session) handle(rawEvent any) bool {
 		// owner's, is finished on a socket that can download it. Nothing else brings it
 		// back: the phone does not announce a dump twice.
 		go s.replayHistory()
+		// The same for a contact change the last connection could not publish, and the
+		// whole book on this session's first connection: the queue that held it did not
+		// survive the previous owner.
+		s.contactsConnected()
 	case *waEvents.KeepAliveTimeout:
 		// The socket is open and the server stopped answering on it. Nobody else is going
 		// to say so for a while: whatsmeow's own patience here is KeepAliveMaxFailTime,
@@ -5444,6 +5504,10 @@ func (s *Session) handle(rawEvent any) bool {
 		s.transition.Lock()
 		defer s.transition.Unlock()
 
+		// Before anything else, so the next connect has the best chance of dialing with a
+		// version WhatsApp still accepts. The fetch runs elsewhere and this never waits.
+		s.waVersion.outdated()
+
 		s.refuseLateConnect()
 		s.markTerminal()
 		s.offline()
@@ -5490,6 +5554,13 @@ func (s *Session) handle(rawEvent any) bool {
 		if s.isSelf(event.JID) {
 			s.reverify(event.NewBusinessName)
 		}
+	case *waEvents.Contact:
+		// The paired phone saved, renamed or emptied a contact (#433).
+		s.contactChanged(event)
+	case *waEvents.AppStateSyncComplete:
+		// A full sync writes the address book without an event per contact, so its end
+		// is when the book is published.
+		s.addressBookSynced(event)
 	case *waEvents.JoinedGroup:
 		// One of the two group handlers that can withhold an acknowledgement, and for the
 		// same reason as the message path does: this notification is the only place
@@ -5575,6 +5646,12 @@ func (s *Session) loggedOut(event *waEvents.LoggedOut) {
 }
 
 func (s *Session) paired(event *waEvents.PairSuccess) {
+	// First, so that nothing this publishes is read by a client that still thinks the
+	// device has no stores. Only the current client's handler runs here: a replaced one is
+	// fenced off before the swap.
+	s.mu.Lock()
+	s.storeReadable = true
+	s.mu.Unlock()
 	lid := ""
 	if !event.LID.IsEmpty() {
 		lid = event.LID.User

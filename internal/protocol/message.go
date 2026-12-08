@@ -32,6 +32,10 @@ type Party struct {
 	LID          string `json:"lid,omitempty"`
 	PushName     string `json:"push_name,omitempty"`
 	VerifiedName string `json:"verified_name,omitempty"`
+	// SavedName is the name the paired phone's address book has for this party: the full
+	// name, or the first name when that is all the contact was saved with. It is absent
+	// for somebody the address book does not have.
+	SavedName string `json:"saved_name,omitempty"`
 }
 
 // TextContent is a message whose whole body is text.
@@ -73,7 +77,30 @@ type InboundMessage struct {
 	// Ephemeral is the disappearing-message expiration in seconds, zero when the chat
 	// is not on a timer.
 	Ephemeral uint32 `json:"ephemeral,omitempty"`
+	// Association ties a media message to another one WhatsApp sent it with: an item of
+	// an album, or the HD copy of a photo or video sent right after its standard copy.
+	// Absent on every other message.
+	Association *Association `json:"association,omitempty"`
 }
+
+// Association is what WhatsApp says a message belongs to. ParentID names the message it
+// points at: the album's marker for an album item, the standard copy for an HD copy.
+type Association struct {
+	Kind     AssociationKind `json:"kind"`
+	ParentID string          `json:"parent_id"`
+}
+
+// AssociationKind is how a message is tied to its parent.
+type AssociationKind string
+
+// The association kinds.
+const (
+	// AssociationHDCopy is a higher-quality copy of a photo or video, sent under its own
+	// id right after the standard copy it names.
+	AssociationHDCopy AssociationKind = "hd_copy"
+	// AssociationAlbumItem is one photo or video of an album.
+	AssociationAlbumItem AssociationKind = "album_item"
+)
 
 // Referral is the Click-to-WhatsApp ad behind a message. The fields are the Cloud API
 // referral's, except that the ad's headline is `title` and its picture is
@@ -465,6 +492,10 @@ type RichContent struct {
 	Body    string       `json:"body,omitempty"`
 	Footer  string       `json:"footer,omitempty"`
 	Buttons []RichButton `json:"buttons,omitempty"`
+	// ListLabel is what the button that opens a list says ("Ver horários"), written by
+	// the sender: on a card of kind `list`, and on an interactive one whose list is a
+	// single select. Absent when the sender wrote none, so the client draws its own (#429).
+	ListLabel string `json:"list_label,omitempty"`
 	// Product is the catalog product a card of kind `product` is. Present, even empty,
 	// on every such card: an empty one is a product WhatsApp sent nothing readable about,
 	// which a client still shows as a product to look up on the phone.
@@ -628,6 +659,9 @@ var AllMediaKinds = []MediaKind{MediaImage, MediaVideo, MediaAudio, MediaDocumen
 
 // AllAdMediaTypes lists every creative a Click-to-WhatsApp ad can be run with.
 var AllAdMediaTypes = []AdMediaType{AdMediaImage, AdMediaVideo}
+
+// AllAssociationKinds lists every way a message can be tied to another one.
+var AllAssociationKinds = []AssociationKind{AssociationHDCopy, AssociationAlbumItem}
 
 // AllMediaRefKinds lists every way a media reference can say where a file is.
 var AllMediaRefKinds = []MediaRefKind{MediaRefURL, MediaRefConnectorBlob, MediaRefUazapiMessage}
