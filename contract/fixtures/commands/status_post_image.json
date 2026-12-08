@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "id": "cmd_000048",
+  "type": "status.post",
+  "sid": "9f1c0f4e-6a2b-4c8e-9d1a-2b3c4d5e6f70",
+  "ts": 1755440000123,
+  "payload": {
+    "message_id": "3EB0A1B2C3D4E5F6080A",
+    "content": {
+      "type": "media",
+      "kind": "image",
+      "mime": "image/jpeg",
+      "caption": "Promoção da semana",
+      "size": 184220,
+      "width": 1080,
+      "height": 1920,
+      "ref": {
+        "kind": "url",
+        "url": "http://rails:3000/rails/active_storage/blobs/proxy/jkl/promocao.jpg",
+        "size": 184220,
+        "mime": "image/jpeg"
+      }
+    }
+  },
+  "reply_to": "wa:reply:cmd_000048",
+  "deadline": 1755440030123
+}

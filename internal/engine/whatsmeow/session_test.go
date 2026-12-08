@@ -192,6 +192,7 @@ var (
 		{protocol.CommandCallReject, protocol.ErrorInvalidPayload},
 		{protocol.CommandGroupDescriptionSet, protocol.ErrorInvalidPayload},
 		{protocol.CommandGroupSettingsSet, protocol.ErrorInvalidPayload},
+		{protocol.CommandStatusPost, protocol.ErrorInvalidPayload},
 	}
 
 	// Carried out only by a session that carries calls: a deployment with a media port

@@ -1013,7 +1013,8 @@
             { "properties": { "type": { "const": "call.reject" }, "payload": { "$ref": "#/definitions/command_call_reject" } }, "required": ["type"] },
             { "properties": { "type": { "const": "call.accept" }, "payload": { "$ref": "#/definitions/command_call_accept" } }, "required": ["type"] },
             { "properties": { "type": { "const": "call.start" }, "payload": { "$ref": "#/definitions/command_call_start" } }, "required": ["type"] },
-            { "properties": { "type": { "const": "call.terminate" }, "payload": { "$ref": "#/definitions/command_call_terminate" } }, "required": ["type"] }
+            { "properties": { "type": { "const": "call.terminate" }, "payload": { "$ref": "#/definitions/command_call_terminate" } }, "required": ["type"] },
+            { "properties": { "type": { "const": "status.post" }, "payload": { "$ref": "#/definitions/command_status_post" } }, "required": ["type"] }
           ]
         }
       ]
@@ -1343,6 +1344,44 @@
       },
       "required": ["call_id"],
       "additionalProperties": true
+    },
+    "command_status_post": {
+      "type": "object",
+      "description": "Posts a WhatsApp Status from the connected account: a text, an image or a video. The audience is the account's status privacy, never a chat. background_argb and font belong to a text status and are refused on a file.",
+      "properties": {
+        "message_id": { "$ref": "#/definitions/message_id" },
+        "content": {
+          "oneOf": [
+            { "$ref": "#/definitions/content_text" },
+            {
+              "allOf": [
+                { "$ref": "#/definitions/content_media" },
+                {
+                  "properties": {
+                    "kind": { "enum": ["image", "video"] },
+                    "video_note": { "const": false }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "background_argb": { "type": ["integer", "null"], "minimum": 0, "maximum": 4294967295,
+          "description": "the card's colour as 0xAARRGGBB, text only; absent or null is 0xFF075E54" },
+        "font": { "enum": [0, 1, 2, 6, 7, 8, 9, 10, null],
+          "description": "WhatsApp's ExtendedTextMessage.FontType, text only; absent or null leaves the phone's default" }
+      },
+      "required": ["message_id", "content"],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": { "properties": { "content": { "properties": { "type": { "const": "media" } }, "required": ["type"] } }, "required": ["content"] },
+          "then": {
+            "description": "a file is shown as it is: no colour and no font",
+            "properties": { "background_argb": { "type": "null" }, "font": { "type": "null" } }
+          }
+        }
+      ]
     }
   }
 }

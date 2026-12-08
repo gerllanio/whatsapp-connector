@@ -337,6 +337,12 @@ func TestEverySchemaEnumIsAccountedFor(t *testing.T) {
 		// engine, holds them to what the connector refuses on send.
 		"definitions/content_media/allOf/1/if/properties/kind": true,
 		"definitions/content_media/allOf/2/if/properties/kind": true,
+		// The kinds a status can be, another subset of the media kinds, and the fonts of a
+		// text status, which are WhatsApp's numbers rather than a catalogue here.
+		// TestTheSchemaRefusesTheStatusesTheConnectorRefuses, in the engine, holds both to
+		// what the connector refuses, and the fonts to the pinned library's own list.
+		"definitions/command_status_post/properties/content/oneOf/1/allOf/1/properties/kind": true,
+		"definitions/command_status_post/properties/font":                                    true,
 	}
 	// error_code has a comparison of its own, in TestErrorCodesMatchSchema.
 	checked := map[string]bool{"definitions/error_code": true}

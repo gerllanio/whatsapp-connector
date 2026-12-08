@@ -96,6 +96,7 @@ const (
 	CommandCallAccept              CommandType = "call.accept"
 	CommandCallStart               CommandType = "call.start"
 	CommandCallTerminate           CommandType = "call.terminate"
+	CommandStatusPost              CommandType = "status.post"
 )
 
 // AllEventTypes lists every event type in the contract. Six of them have no producer
@@ -208,6 +209,7 @@ var AllCommandTypes = []CommandType{
 	CommandCallAccept,
 	CommandCallStart,
 	CommandCallTerminate,
+	CommandStatusPost,
 }
 
 // readOnlyCommands are the commands that ask a question and change nothing. They are
@@ -369,6 +371,9 @@ var messageIDKeyed = map[CommandType]bool{
 	CommandMessageSend:  true,
 	CommandMessageEdit:  true,
 	CommandMessageReact: true,
+	// A status is a message like any other on the wire, sent under the caller's id to the
+	// status broadcast, so a redelivery is answered from the send that already went out.
+	CommandStatusPost: true,
 }
 
 // NamesItsOwnMessage reports whether a `message_id` in this command's payload is the id
@@ -406,6 +411,8 @@ var rpcCommands = map[CommandType]bool{
 	CommandGroupJoinRequestsUpdate: true,
 	// The caller waits for the call_id it will match call.answered and call.terminate by.
 	CommandCallStart: true,
+	// The caller waits for the id of the status and how many accounts it was addressed to.
+	CommandStatusPost: true,
 }
 
 // IsRPC reports whether a command expects a reply on wa:reply:<command id>.

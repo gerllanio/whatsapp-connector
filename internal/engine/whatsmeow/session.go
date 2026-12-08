@@ -303,6 +303,11 @@ type Session struct {
 	// the function that was supposed to apply it.
 	handOver func(context.Context, waTypes.JID, string, *waE2E.Message) (wm.SendResponse, error)
 
+	// statusRecipients is who a status posted now would go to, and nil is whatsmeow's own
+	// list. A field for the reason handOver is: the list comes from a round trip to
+	// WhatsApp and the device's contact store, and a test has no socket for either.
+	statusRecipients func(context.Context, *wm.Client) ([]waTypes.JID, error)
+
 	// unseal opens a change WhatsApp sealed under the secret of the message it is
 	// about. A field for the same reason as the ones above: the key lives in the
 	// device store the socket writes, so nothing that does not have one can reach
@@ -3755,6 +3760,8 @@ func (s *Session) Execute(ctx context.Context, command *protocol.Command) (json.
 		return s.resolveContact(ctx, command)
 	case protocol.CommandMessageMarkUnread:
 		return s.markUnread(ctx, command)
+	case protocol.CommandStatusPost:
+		return s.postStatus(ctx, command)
 	case protocol.CommandCallReject:
 		return s.rejectCall(ctx, command)
 	case protocol.CommandCallAccept:

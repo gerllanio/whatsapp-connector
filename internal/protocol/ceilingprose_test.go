@@ -315,11 +315,11 @@ func TestTheContractSaysWhatBoundsACommandWithNoCeilingOfItsOwn(t *testing.T) {
 		// The bold lead of the paragraph #283 added. #281 and #287 were both about a bold
 		// lead saying something the paragraph under it did not, and neither was caught by a
 		// clause, because no clause read a lead. This one does.
-		{"the lead saying how many commands the ceiling reaches", "Four commands now carry a ceiling",
-			"the lead used to say a send, and the gate the ceiling sits on is left by four " +
+		{"the lead saying how many commands the ceiling reaches", "Five commands now carry a ceiling",
+			"the lead used to say a send, and the gate the ceiling sits on is left by five " +
 				"commands; a client sending message.edit with no ceiling of its own now gets " +
 				"timeout and was told nowhere"},
-		{"which four they are", "`message.edit`, `message.revoke` and `message.react`",
+		{"which five they are", "`message.edit`, `message.revoke` and `message.react`",
 			"naming the count without naming the members is a tally nobody can check, and the " +
 				"count is checked against these names below"},
 		{"why the other three are safe to resend", "an identifier the receiving side already holds",

@@ -187,11 +187,11 @@ func (s *Session) readyToSend() error {
 // downstream drops the repeat, which is the same property the inbound path here already
 // spends, and which `contract/PROTOCOL.md` now asks of a client in so many words.
 //
-// Four commands come through here, not one: `message.send` names its own id, and
-// `message.edit`, `message.revoke` and `message.react` take one from `orDerived`, which
-// falls back to the `idempotency_key` or the command's id. So the ceiling below reaches
-// all four, and the safety argument above covers all four with it -- each resend names a
-// message the receiving side already holds. `orDerived` has one case that does not, a
+// Five commands come through here, not one: `message.send` and `status.post` name their
+// own id, and `message.edit`, `message.revoke` and `message.react` take one from
+// `orDerived`, which falls back to the `idempotency_key` or the command's id. So the
+// ceiling below reaches all five, and the safety argument above covers all five with it --
+// each resend names a message the receiving side already holds. `orDerived` has one case that does not, a
 // command carrying neither key nor id, and the schema makes that unreachable for a
 // conforming client by requiring `id` on every command frame.
 func (s *Session) putOnTheWire(
@@ -297,9 +297,9 @@ func whichClockRanOut(wire context.Context, err error) error {
 // more than the wait for the acknowledgement. Reading the pinned library, one send waits
 // on four things in turn:
 //
-//   - the group metadata query OR the LID fetch, never both: they are the two arms of the
-//     same `else if` on the destination's server, so a group send pays the first and a
-//     direct send pays the second;
+//   - the group metadata query OR the LID fetch OR the status privacy query, never two of
+//     them: they are arms of the same `else if` on the destination's server, so a group
+//     send pays the first, a direct send the second and a status the third;
 //   - the device list query, which every send pays;
 //   - the prekey fetch, for a recipient this session has no session with;
 //   - the acknowledgement for the send itself.
