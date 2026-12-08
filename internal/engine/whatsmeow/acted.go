@@ -188,6 +188,11 @@ func (s *Session) changeOf(event *waEvents.Message) change {
 	case event.Message.GetReactionMessage() != nil:
 		return s.reactionOf(event, event.Message.GetReactionMessage())
 
+	case event.Message.GetPollUpdateMessage() != nil:
+		// Before marksAMessage, which lists a vote too: that list is also what keeps one
+		// out of a history dump, where the phone sends the poll with its votes applied.
+		return s.pollVoteOf(event, event.Message.GetPollUpdateMessage())
+
 	case event.IsEdit,
 		event.Info.Edit == waTypes.EditAttributeMessageEdit,
 		event.Info.Edit == waTypes.EditAttributeAdminEdit,
@@ -206,11 +211,11 @@ func (s *Session) changeOf(event *waEvents.Message) change {
 
 	case marksAMessage(event.Message):
 		// Something done to a message that already exists, in a way the contract has no
-		// event for. The three it does have were taken above; what is left is a poll's
-		// own machinery and the two ways WhatsApp marks a message rather than replacing
-		// it. None of them is a bubble on the sender's phone either, which is the test --
-		// a vote published as a message received is one bubble per voter for something
-		// the voter never sent.
+		// event for. The four it does have were taken above; what is left is the rest of
+		// a poll's machinery and the two ways WhatsApp marks a message rather than
+		// replacing it. None of them is a bubble on the sender's phone either, which is
+		// the test -- an added option published as a message received is a bubble for
+		// something nobody sent.
 		return dropping("dropping something that marks a message rather than adding one")
 
 	case bodyless(event.Message) && keyMaterial(event.Message):

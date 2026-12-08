@@ -881,3 +881,32 @@ func TestAVideoNoteTheConnectorRefusesDoesNotValidate(t *testing.T) {
 		t.Fatalf("an image with the flag false was refused: %v", err)
 	}
 }
+
+// The connector refuses a poll outside WhatsApp's bounds and publishes none, and a client
+// that validates a command against the schema should be told the same before it sends.
+// Each case starts from the poll that validates and changes one thing; the one bound the
+// schema cannot say, a selectable_count past the number of options, is in PROTOCOL.md.
+func TestAPollTheConnectorRefusesDoesNotValidate(t *testing.T) {
+	t.Parallel()
+
+	const poll = `{"type":"poll","name":"Aprova?","options":["Sim","Não"],"selectable_count":0}`
+	schema := compile(t, "#/definitions/content_poll")
+	if err := schema.Validate(decode(t, poll)); err != nil {
+		t.Fatalf("the poll this test starts from does not validate: %v", err)
+	}
+	for name, invalid := range map[string]string{
+		"no name":            `{"type":"poll","name":"","options":["Sim","Não"],"selectable_count":0}`,
+		"one option":         `{"type":"poll","name":"Aprova?","options":["Sim"],"selectable_count":0}`,
+		"an option twice":    `{"type":"poll","name":"Aprova?","options":["Sim","Sim"],"selectable_count":0}`,
+		"an empty option":    `{"type":"poll","name":"Aprova?","options":["Sim",""],"selectable_count":0}`,
+		"a negative count":   `{"type":"poll","name":"Aprova?","options":["Sim","Não"],"selectable_count":-1}`,
+		"no selection count": `{"type":"poll","name":"Aprova?","options":["Sim","Não"]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if err := schema.Validate(decode(t, invalid)); err == nil {
+				t.Fatalf("%s validates, and the connector refuses it", invalid)
+			}
+		})
+	}
+}

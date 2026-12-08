@@ -728,6 +728,9 @@ func (r *dumpRun) pastBody(event *waEvents.Message) (body, bool) {
 	if shared, ok := sharedBody(event); ok {
 		return shared, true
 	}
+	if poll, ok := pollBody(event); ok {
+		return poll, true
+	}
 	if sent := catalogOrderOf(event); sent != nil {
 		// Its summary only: a dump makes no network call while it is published, and the
 		// items are a query of their own.

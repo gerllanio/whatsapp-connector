@@ -1,5 +1,11 @@
 package protocol
 
+import (
+	"errors"
+	"fmt"
+	"unicode/utf8"
+)
+
 // AddressKind is what an address points at. The contract keeps it separate from the id
 // because the same digits mean different accounts under different kinds: a LID and a
 // phone number are both digits and are not interchangeable.
@@ -334,6 +340,30 @@ type MessageReaction struct {
 	Timestamp int64   `json:"timestamp"`
 }
 
+// MessagePollVote is `message.poll_vote`: somebody voted on a poll, or changed or took
+// back their vote.
+//
+// A vote replaces the voter's previous one whole, so SelectedOptionHashes is everything
+// the voter now has selected, and an empty list is the vote taken back. It is never
+// omitted, for the reason a reaction's emoji is not: absent would read as a vote that
+// said nothing rather than as one that removed everything.
+//
+// The options are named by their hash, the lowercase hex SHA-256 of the option's text,
+// because that is all WhatsApp sends: the client holds the poll and maps a hash back to
+// the option it hashes to, which keeps the connector from having to remember polls.
+//
+// Voter is absent on the account's own vote, as every other echo's sender is: `from_me`
+// is the whole answer to who voted.
+type MessagePollVote struct {
+	Chat                 Address  `json:"chat"`
+	Voter                *Party   `json:"voter,omitempty"`
+	FromMe               bool     `json:"from_me"`
+	PollID               string   `json:"poll_id"`
+	VoteID               string   `json:"vote_id"`
+	Timestamp            int64    `json:"timestamp"`
+	SelectedOptionHashes []string `json:"selected_option_hashes"`
+}
+
 // ReceiptKind is what became of a message, as the contract names it.
 type ReceiptKind string
 
@@ -426,6 +456,61 @@ type LocationContent struct {
 // Location returns the content of a pin, for a caller that fills in what it knows.
 func Location(latitude, longitude float64) LocationContent {
 	return LocationContent{Type: "location", Latitude: latitude, Longitude: longitude}
+}
+
+// The bounds of a poll the contract carries, taken from what WhatsApp's clients let a
+// person write. Outbound they are what a send is refused for; inbound, a poll outside them is the
+// placeholder rather than a poll, so a client never receives one it could not send back.
+const (
+	PollNameMax    = 255
+	PollOptionsMin = 2
+	PollOptionsMax = 12
+	PollOptionMax  = 100
+)
+
+// PollContent is a poll: a question and the options to answer it with.
+//
+// SelectableCount is how many options one vote may select, and zero is any number of
+// them, which is WhatsApp's own reading of the field. It is never omitted, because zero
+// is the one value that means something other than its absence would.
+type PollContent struct {
+	Type            string   `json:"type"`
+	Name            string   `json:"name"`
+	Options         []string `json:"options"`
+	SelectableCount int      `json:"selectable_count"`
+}
+
+// Poll returns the content of a poll.
+func Poll(name string, options []string, selectable int) PollContent {
+	return PollContent{Type: "poll", Name: name, Options: options, SelectableCount: selectable}
+}
+
+// Check says what makes a poll one the contract does not carry, or nil.
+//
+// Lengths are in characters, which is what the schema's maxLength counts. The options
+// have to be distinct because a vote names an option by the hash of its text: two
+// options with the same text are one hash, and a vote for either is a vote for both.
+func (p PollContent) Check() error {
+	if p.Name == "" || utf8.RuneCountInString(p.Name) > PollNameMax {
+		return fmt.Errorf("a poll's name has 1 to %d characters", PollNameMax)
+	}
+	if len(p.Options) < PollOptionsMin || len(p.Options) > PollOptionsMax {
+		return fmt.Errorf("a poll has %d to %d options, not %d", PollOptionsMin, PollOptionsMax, len(p.Options))
+	}
+	seen := make(map[string]bool, len(p.Options))
+	for _, option := range p.Options {
+		if option == "" || utf8.RuneCountInString(option) > PollOptionMax {
+			return fmt.Errorf("a poll's option has 1 to %d characters", PollOptionMax)
+		}
+		if seen[option] {
+			return errors.New("a poll's options are distinct: a vote names an option by its text")
+		}
+		seen[option] = true
+	}
+	if p.SelectableCount < 0 || p.SelectableCount > len(p.Options) {
+		return fmt.Errorf("a poll lets a vote select 0 (any) to %d options, not %d", len(p.Options), p.SelectableCount)
+	}
+	return nil
 }
 
 // Contact is one card in a share.

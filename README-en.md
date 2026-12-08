@@ -45,6 +45,7 @@ A WhatsApp session keeps a socket open for long periods and handles its own reco
 
 - Send and receive text, images, video, audio, documents, stickers, locations, and contacts.
 - Quoted replies, mentions, reactions, editing, and deletion.
+- Polls in both directions, with each participant's votes.
 - Respects the conversation's disappearing message timer.
 - Incoming media is downloaded immediately and delivered to Chatwoot over HTTP. If the file is no longer on WhatsApp's server, the connector asks the sender's phone to upload it again.
 - Outgoing media is streamed from the URL provided by Chatwoot, without loading the entire file into memory.
@@ -194,7 +195,7 @@ To install through Coolify, follow the [Chatwoot fazer.ai deployment guide](http
 
 - Automatic call rejection does not stop ringing for someone calling through WhatsApp Web. The caller's browser keeps ringing.
 - Numbers using Coexistence, with the WhatsApp Business app and official API on the same number, do not receive calls, groups, broadcast lists, disappearing messages, view-once media, or live locations. This is a platform restriction.
-- Message types this version does not yet recognize, such as polls, appear in the conversation as a notice that something was sent, without the content.
+- Message types this version does not yet recognize, such as event invitations, appear in the conversation as a notice that something was sent, without the content.
 - Sessions connected through a proxy cannot carry call audio. Audio goes directly to WhatsApp's servers over UDP, which no HTTP or SOCKS5 proxy here carries, so a call would expose the connector's own address that the proxy is meant to hide.
 - Calls placed by an agent ring only the contact's phone, leaving their WhatsApp Desktop and WhatsApp Web clients silent. This is deliberate: when Desktop or Web was open, audio from the phone did not reach the connector.
 - Another device linked to the same account that rejects calls automatically, such as another integration with automatic rejection enabled, ends the call for everyone before anyone can answer.

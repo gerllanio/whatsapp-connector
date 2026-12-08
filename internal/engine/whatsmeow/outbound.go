@@ -61,7 +61,7 @@ var errHostNotAllowed = errors.New("whatsmeow: the address of the file to send r
 // every one of them parses back.
 const vcardVersion = "3.0"
 
-// The four bodies `message.send` can carry, one struct each.
+// The five bodies `message.send` can carry, one struct each.
 //
 // One struct each rather than one wide one, and the difference is not tidiness. Every arm
 // of the contract's `content` says `additionalProperties: true`, and AGENTS.md promises
@@ -103,6 +103,15 @@ type (
 
 	contactsContent struct {
 		Contacts []outboundContact `json:"contacts"`
+	}
+
+	pollContent struct {
+		Name    string   `json:"name"`
+		Options []string `json:"options"`
+		// A pointer because the contract requires it and zero is a value: a body that
+		// leaves it out would otherwise go out as a poll anybody may tick every option
+		// of, which is the one reading the caller never asked for.
+		SelectableCount *int `json:"selectable_count"`
 	}
 )
 
@@ -171,6 +180,13 @@ func planBody(req *sendRequest, alongside *waE2E.ContextInfo, limit int64) (*waE
 			return nil, nil, err
 		}
 		message, err := contactsToSend(&content, alongside)
+		return message, nil, err
+	case "poll":
+		content, err := decodeBody[pollContent](req.Content, body.Type)
+		if err != nil {
+			return nil, nil, err
+		}
+		message, err := pollToSend(&content, alongside)
 		return message, nil, err
 	case "media":
 		if req.To.Kind == protocol.AddressBroadcast {
@@ -256,6 +272,31 @@ func locationToSend(content *locationContent, alongside *waE2E.ContextInfo) (*wa
 		location.Address = proto.String(content.Address)
 	}
 	return &waE2E.Message{LocationMessage: location}, nil
+}
+
+// buildPollCreation is whatsmeow's own poll builder, called without a client.
+//
+// It is a method only by where it lives: it reads nothing off the client, and what it
+// adds over a hand-written message is the 32-byte secret in the message context, which
+// is what every vote on the poll is sealed under. whatsmeow files that secret as the
+// message goes out (SendMessage, under this account's own id), and a vote arriving later
+// is opened against it. poll_test.go fails when calling it this way stops working.
+var buildPollCreation = (*wm.Client)(nil).BuildPollCreation
+
+// pollToSend renders a poll, refusing one the contract does not carry rather than
+// leaving WhatsApp to show it some other way than the caller wrote it.
+func pollToSend(content *pollContent, alongside *waE2E.ContextInfo) (*waE2E.Message, error) {
+	if content.SelectableCount == nil {
+		return nil, protocol.NewError(protocol.ErrorInvalidPayload,
+			"a poll has to say how many options a vote may select, 0 for any number")
+	}
+	poll := protocol.Poll(content.Name, content.Options, *content.SelectableCount)
+	if err := poll.Check(); err != nil {
+		return nil, protocol.NewError(protocol.ErrorInvalidPayload, err.Error())
+	}
+	message := buildPollCreation(poll.Name, poll.Options, poll.SelectableCount)
+	message.PollCreationMessage.ContextInfo = alongside
+	return message, nil
 }
 
 // contactsToSend renders one card or a stack of them.

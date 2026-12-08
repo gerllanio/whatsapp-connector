@@ -24,7 +24,7 @@
       "content": {
         "type": "unsupported",
         "reason": "unknown_type",
-        "detail": "pollCreationMessageV3"
+        "detail": "eventMessage"
       }
     }
   }

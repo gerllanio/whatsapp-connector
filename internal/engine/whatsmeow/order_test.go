@@ -462,21 +462,21 @@ func TestTheOrderLogNamesTheOrderAndNothingInIt(t *testing.T) {
 }
 
 // What is still not read stays the placeholder it was, and nothing looks it up as an order.
-func TestAPollIsStillAPlaceholder(t *testing.T) {
+func TestAnEventInvitationIsStillAPlaceholder(t *testing.T) {
 	t.Parallel()
 
 	session, _ := newTestSession(t, "5511999990001")
 	query := &orderQuery{answer: catalogAnswer(1000, 25000)}
 	query.install(t, session)
-	event := textMessage("3EB0POLL", "")
-	event.Message = &waE2E.Message{PollCreationMessage: &waE2E.PollCreationMessage{Name: proto.String("Qual dia?")}}
+	event := textMessage("3EB0EVENT", "")
+	event.Message = &waE2E.Message{EventMessage: &waE2E.EventMessage{Name: proto.String("Reunião")}}
 
 	content := inboundContentOf(t, publishedBy(t, session, event))
-	if content["type"] != "unsupported" || content["reason"] != "unknown_type" || content["detail"] != "pollCreationMessage" {
-		t.Errorf("the poll went out as %v", content)
+	if content["type"] != "unsupported" || content["reason"] != "unknown_type" || content["detail"] != "eventMessage" {
+		t.Errorf("the event invitation went out as %v", content)
 	}
 	if calls := query.calls(); len(calls) != 0 {
-		t.Errorf("the poll was looked up as an order: %v", calls)
+		t.Errorf("the event invitation was looked up as an order: %v", calls)
 	}
 }
 

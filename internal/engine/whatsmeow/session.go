@@ -316,6 +316,10 @@ type Session struct {
 	// it fails, which are opposite answers and neither is reachable from a stanza alone.
 	unsealReaction func(context.Context, *waEvents.Message) (*waE2E.ReactionMessage, error)
 
+	// unsealVote opens a poll vote sealed under the secret of the poll, and nil is the
+	// socket's own. Replaced by the tests for the reason unsealReaction is.
+	unsealVote func(context.Context, *waEvents.Message) (*waE2E.PollVoteMessage, error)
+
 	// askReupload asks the sender's phone to upload a file again, for one whose bytes
 	// WhatsApp has dropped. A field for the same reason as the seams around it: only a
 	// real socket answers a receipt, so a test cannot otherwise reach either side of

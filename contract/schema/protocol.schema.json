@@ -226,6 +226,26 @@
       "additionalProperties": true
     },
 
+    "content_poll": {
+      "type": "object",
+      "description": "A poll. Votes on it arrive as the message.poll_vote event, naming each option by the lowercase hex SHA-256 of its text. selectable_count is also at most the number of options.",
+      "properties": {
+        "type": { "const": "poll" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 100 }
+        },
+        "selectable_count": { "type": "integer", "minimum": 0, "maximum": 12,
+          "description": "how many options one vote may select; 0 is any number of them" }
+      },
+      "required": ["type", "name", "options", "selectable_count"],
+      "additionalProperties": true
+    },
+
     "order": {
       "type": "object",
       "description": "An order placed from a business's catalog. Amounts are integers in thousandths of the currency's unit. items comes from WhatsApp's catalog API and is absent when it did not answer. An item's price_1000 is absent when its scale could not be proved against total_1000.",
@@ -343,6 +363,7 @@
         { "$ref": "#/definitions/content_contacts" },
         { "$ref": "#/definitions/content_reaction" },
         { "$ref": "#/definitions/content_rich" },
+        { "$ref": "#/definitions/content_poll" },
         { "$ref": "#/definitions/content_unsupported" }
       ]
     },
@@ -536,6 +557,7 @@
             { "properties": { "type": { "const": "message.edited" }, "payload": { "$ref": "#/definitions/event_message_edited" } }, "required": ["type"] },
             { "properties": { "type": { "const": "message.revoked" }, "payload": { "$ref": "#/definitions/event_message_revoked" } }, "required": ["type"] },
             { "properties": { "type": { "const": "message.reaction" }, "payload": { "$ref": "#/definitions/event_message_reaction" } }, "required": ["type"] },
+            { "properties": { "type": { "const": "message.poll_vote" }, "payload": { "$ref": "#/definitions/event_message_poll_vote" } }, "required": ["type"] },
             { "properties": { "type": { "const": "media.download_failed" }, "payload": { "$ref": "#/definitions/event_media_download_failed" } }, "required": ["type"] },
             { "properties": { "type": { "const": "command.failed" }, "payload": { "$ref": "#/definitions/event_command_failed" } }, "required": ["type"] },
             { "properties": { "type": { "const": "chat.presence" }, "payload": { "$ref": "#/definitions/event_chat_presence" } }, "required": ["type"] },
@@ -750,6 +772,25 @@
         "timestamp": { "$ref": "#/definitions/timestamp_ms" }
       },
       "required": ["chat", "target_id", "emoji"],
+      "additionalProperties": true
+    },
+    "event_message_poll_vote": {
+      "type": "object",
+      "description": "A vote on a poll, which replaces the voter's previous one whole. An empty selected_option_hashes is the vote taken back.",
+      "properties": {
+        "chat": { "$ref": "#/definitions/address" },
+        "voter": { "description": "who voted; absent on the account's own vote, which from_me says", "oneOf": [{ "$ref": "#/definitions/party" }, { "type": "null" }] },
+        "from_me": { "type": "boolean" },
+        "poll_id": { "$ref": "#/definitions/message_id" },
+        "vote_id": { "$ref": "#/definitions/message_id" },
+        "timestamp": { "$ref": "#/definitions/timestamp_ms" },
+        "selected_option_hashes": {
+          "type": "array",
+          "description": "every option the voter now has selected, each the lowercase hex SHA-256 of the option's text",
+          "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      },
+      "required": ["chat", "from_me", "poll_id", "vote_id", "timestamp", "selected_option_hashes"],
       "additionalProperties": true
     },
     "event_media_download_failed": {

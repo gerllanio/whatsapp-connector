@@ -45,6 +45,7 @@ A sessão do WhatsApp mantém um socket aberto por longos períodos e cuida da p
 
 - Texto, imagem, vídeo, áudio, documento, figurinha, localização e contatos, nos dois sentidos.
 - Respostas citando mensagens, menções, reações, edição e exclusão.
+- Enquetes nos dois sentidos, com os votos de cada participante.
 - Respeita o temporizador de mensagens temporárias da conversa.
 - Mídia recebida baixada na hora e entregue ao Chatwoot por HTTP. Se o arquivo sumir do servidor do WhatsApp, o conector pede ao celular do remetente que o reenvie.
 - Mídia enviada lida da URL que o Chatwoot informa, em fluxo, sem carregar o arquivo inteiro na memória.
@@ -194,7 +195,7 @@ Para instalar pelo Coolify, siga o [guia de deploy do Chatwoot fazer.ai](https:/
 
 - A recusa automática de chamada não silencia quem liga pelo WhatsApp Web. O navegador de quem ligou continua chamando.
 - Números em Coexistence, com app WhatsApp Business e API oficial no mesmo número, não recebem chamadas, grupos, listas de transmissão, mensagens temporárias, visualização única nem localização em tempo real. É uma regra da plataforma.
-- Mensagens de tipos que esta versão ainda não reconhece, como uma enquete, aparecem na conversa como um aviso de que algo foi enviado, sem o conteúdo.
+- Mensagens de tipos que esta versão ainda não reconhece, como um convite para evento, aparecem na conversa como um aviso de que algo foi enviado, sem o conteúdo.
 - Sessões conectadas por proxy não carregam a voz das chamadas. O áudio vai por UDP direto aos servidores do WhatsApp, e nenhum proxy http ou socks5 carrega esse tráfego: a chamada sairia pelo endereço do próprio conector, que o proxy existe para esconder.
 - Chamadas feitas pelo atendente tocam só no celular do contato, sem tocar no WhatsApp Desktop nem no WhatsApp Web dele. É uma escolha deliberada: com o Desktop ou o Web aberto, o áudio do celular não chegava ao conector.
 - Outro aparelho vinculado à mesma conta que recusa chamadas sozinho, como outra integração com recusa automática, encerra a chamada para todos antes que alguém atenda.

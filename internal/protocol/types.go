@@ -30,6 +30,7 @@ const (
 	EventMessageEdited               EventType = "message.edited"
 	EventMessageRevoked              EventType = "message.revoked"
 	EventMessageReaction             EventType = "message.reaction"
+	EventMessagePollVote             EventType = "message.poll_vote"
 	EventMediaDownloadFailed         EventType = "media.download_failed"
 	EventCommandFailed               EventType = "command.failed"
 	EventChatPresence                EventType = "chat.presence"
@@ -127,6 +128,7 @@ var AllEventTypes = []EventType{
 	EventMessageEdited,
 	EventMessageRevoked,
 	EventMessageReaction,
+	EventMessagePollVote,
 	EventMediaDownloadFailed,
 	EventCommandFailed,
 	EventChatPresence,

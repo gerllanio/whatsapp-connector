@@ -353,6 +353,9 @@ func (s *Session) bodyOf(ctx context.Context) renderBody {
 		if shared, ok := sharedBody(event); ok {
 			return shared, true
 		}
+		if poll, ok := pollBody(event); ok {
+			return poll, true
+		}
 		if sent := catalogOrderOf(event); sent != nil {
 			return s.orderBody(ctx, sent)
 		}
